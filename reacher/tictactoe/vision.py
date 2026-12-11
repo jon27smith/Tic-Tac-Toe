@@ -5,16 +5,21 @@ import numpy as np
 
 from reacher.tictactoe import config
 
-_COLOR_RANGES = {"red": config.RED_HSV_RANGES, "blue": config.BLUE_HSV_RANGES}
+HUMAN = "H"  # blue pieces
+ROBOT = "R"  # pink pieces
+
+_COLOR_RANGES = {"blue": config.BLUE_HSV_RANGES, "pink": config.PINK_HSV_RANGES}
+_LABELS = {"blue": HUMAN, "pink": ROBOT}
+_DRAW_BGR = {HUMAN: (255, 80, 0), ROBOT: (180, 60, 255)}
 _KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 
-# Label for each piece color: red = human, blue = robot.
-_LABELS = {"red": "H", "blue": "R"}
-_DRAW_BGR = {"H": (0, 0, 255), "R": (255, 0, 0)}
+CELL_NAMES = [["top-left", "top-middle", "top-right"],
+              ["middle-left", "center", "middle-right"],
+              ["bottom-left", "bottom-middle", "bottom-right"]]
 
 
 def color_mask(hsv_img, color):
-    """Binary mask (uint8, 0/255) of pixels matching "red" or "blue".
+    """Binary mask (uint8, 0/255) of pixels matching "blue" or "pink".
 
     All HSV ranges for the color are OR-ed together, then a morphological
     open (removes speckles) and close (fills small holes) is applied.
@@ -39,7 +44,7 @@ def _cell_inner_box(row, col, size):
 def get_board_state(warped):
     """Read the 3x3 board from a top-down image.
 
-    Returns a 3x3 list with 'H' (red piece), 'R' (blue piece) or None.
+    Returns a 3x3 list with HUMAN (blue piece), ROBOT (pink piece) or None.
     A cell is occupied when more than OCCUPIED_THRESHOLD of its inner
     region matches a color; if both colors do, the larger one wins.
     """
@@ -57,6 +62,11 @@ def get_board_state(warped):
                     best, best_frac = _LABELS[color], frac
             state[r][c] = best
     return state
+
+
+def format_state(state):
+    """3x3 state as a printable grid, '.' for empty."""
+    return "\n".join(" ".join(cell or "." for cell in row) for row in state)
 
 
 class StabilityChecker:
@@ -84,8 +94,11 @@ class StabilityChecker:
         return self.still_count >= config.STABLE_FRAMES
 
 
-def draw_debug(warped, state):
-    """Return a copy of the warped board with grid, cell labels and pieces."""
+def draw_debug(warped, state, highlight=None):
+    """Return a copy of the warped board with grid, cell labels and pieces.
+
+    highlight: optional (row, col) to outline, e.g. the robot's last move.
+    """
     out = warped.copy()
     size = out.shape[0]
     cell = size / 3
@@ -96,8 +109,6 @@ def draw_debug(warped, state):
     for r in range(3):
         for c in range(3):
             x0, y0, x1, y1 = _cell_inner_box(r, c, size)
-            cv2.putText(out, f"{r},{c}", (int(c * cell) + 5, int(r * cell) + 20),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
             piece = state[r][c]
             if piece is None:
                 cv2.rectangle(out, (x0, y0), (x1, y1), (200, 200, 200), 1)
@@ -106,4 +117,8 @@ def draw_debug(warped, state):
                 cv2.rectangle(out, (x0, y0), (x1, y1), color, 3)
                 cv2.putText(out, piece, (x0 + 10, y1 - 10),
                             cv2.FONT_HERSHEY_SIMPLEX, 1.5, color, 3)
+            if highlight == (r, c):
+                cv2.rectangle(out, (int(c * cell) + 4, int(r * cell) + 4),
+                              (int((c + 1) * cell) - 4, int((r + 1) * cell) - 4),
+                              _DRAW_BGR[ROBOT], 6)
     return out

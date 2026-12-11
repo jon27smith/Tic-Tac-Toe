@@ -5,8 +5,8 @@
 Hold a piece in view and move the sliders until only the piece is white in
 the mask. Press p to print the range for config.py, q to quit.
 
-Red wraps around hue 0, so tune it twice: once near H 0-10 and once near
-H 170-179, and paste both ranges into RED_HSV_RANGES.
+Pink can wrap around hue 0, so it may need two ranges: one near H 140-179
+and one near H 0-6. Paste them into PINK_HSV_RANGES (blue: BLUE_HSV_RANGES).
 """
 
 import sys

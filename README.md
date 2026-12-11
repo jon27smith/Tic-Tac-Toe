@@ -4,16 +4,32 @@ Robtoics Final Project: Uses computer vision and inverse kinematics to play tic 
 ## Requirements
 * Python 3.10 (conda env `rbt350_ho3`, see setup below), then `pip install -e .`
 * OpenCV: `opencv-contrib-python==4.10.0.84` (installed by `setup.py`). It works with numpy 1.24 and 2.x.
-  * Install **only** the contrib package. If `opencv-python` is also installed, the two overwrite each other's `cv2` and `cv2.aruco` breaks. Fix: `pip uninstall -y opencv-python opencv-contrib-python` then `pip install opencv-contrib-python==4.10.0.84`.
+  * Install **only** the contrib package. If `opencv-python` is also installed, the two overwrite each other's files and `cv2` breaks. Fix: `pip uninstall -y opencv-python opencv-contrib-python` then `pip install opencv-contrib-python==4.10.0.84`.
 * A webcam (the laptop camera is the robot's only sensor).
 
-## Stage 1: Vision
-Code lives in `reacher/tictactoe/` (`config.py`, `camera.py`, `calibration.py`, `vision.py`). Settings such as camera index, HSV ranges and thresholds are in `config.py`. Run every tool from the repo root, in this order:
+## How a game goes
+1. Put the board (black `#` grid on white paper) where the camera can see it. The program finds the board on its own (no markers) and outlines it in green.
+2. The robot taps the 4 corners: top-left, top-right, bottom-right, bottom-left, as seen in the camera window. That means **your turn**. You always go first.
+3. You play **blue** circles. The robot waits until the board has been still for about a second and shows one new blue piece.
+4. The robot taps the square it wants. Put a **pink** circle there for it, then play your next blue piece.
+5. The game ends at 3 in a row or a full board. Clear all the pieces; after 5 s of an empty board the robot taps the corners again and a new game starts.
 
-1. **Print the markers:** `python -m reacher.tictactoe.tools.make_markers` saves `aruco_markers.png`. Print it at 100% scale, cut out the 4 markers (keep the white border), and put one at each board corner: ID 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left (from the camera's view). Each marker's inner corner should touch that corner of the grid.
-2. **Check the camera:** `python -m reacher.tictactoe.tools.test_camera [camera_index]` shows the live feed with resolution and FPS.
-3. **Tune piece colors:** `python -m reacher.tictactoe.tools.tune_hsv [camera_index]`. Move the sliders until only the piece shows in the mask, press `p`, and paste the printed range into `RED_HSV_RANGES` / `BLUE_HSV_RANGES` in `config.py`. Red needs two ranges (near hue 0 and near 179).
-4. **Run the pipeline:** `python -m reacher.tictactoe.tools.vision_demo [camera_index]` shows the camera with detected markers, the top-down board with detected pieces (red = `H` human, blue = `R` robot), and STABLE/MOVING. It prints the board state when it changes. Keys: `q` quit, `c` recalibrate, `s` save a snapshot to `snapshots/`.
+Code lives in `reacher/tictactoe/`:
+* `calibration.py` finds the board from its grid lines.
+* `vision.py` reads blue and pink pieces.
+* `game.py` holds the rules and the robot's moves (minimax, never loses).
+* `arm.py` handles the corner registration and moves the tip with the course IK (`inverse_kinematics.calculate_inverse_kinematics`).
+* `play.py` is the game loop.
+
+All settings (camera index, colors, hover height, speeds, timings) are in `config.py`.
+
+## Setup and running
+Run everything from the repo root, in the conda env.
+
+1. **Check the camera:** `python -m reacher.tictactoe.tools.test_camera [camera_index]`
+2. **Check the board and tune colors:** `python -m reacher.tictactoe.tools.vision_demo [camera_index]`. The board should be outlined in green, and pieces should show as `H` (blue) and `R` (pink). If a color is missed, run `python -m reacher.tictactoe.tools.tune_hsv [camera_index]`: move the sliders until only the piece shows, press `p`, and paste the range into `BLUE_HSV_RANGES` / `PINK_HSV_RANGES` in `config.py`. If the board is not found, press `b` and click its 4 corners.
+3. **Teach the robot where the board is** (each time the board or robot moves): `python -m reacher.tictactoe.tools.teach_corners`. The leg goes limp. Guide the foot tip onto each corner that the camera window circles in red, and press SPACE at each one. Then move the leg to a rest pose that doesn't block the camera, and press SPACE again. This saves `robot_calibration.json` and can test-tap the corners and the center with IK.
+4. **Play:** `python -m reacher.tictactoe.play`. Options: `--camera 1`, `--mistake_rate 0.2` (the robot sometimes plays a random move so you can win), and `--sim` (PyBullet leg instead of the real one, real camera). Keys: `q` quit, `c` find the board again, `b` click the board corners by hand, `n` new game now.
 
 ---
 

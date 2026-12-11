@@ -1,15 +1,17 @@
-"""Full Stage 1 vision pipeline demo.
+"""Vision-only demo: board finding and piece reading, no robot.
 
     python -m reacher.tictactoe.tools.vision_demo [camera_index]
 
 Windows:
-  "Camera": raw feed with detected markers and status.
-  "Board":  top-down warped board with the grid and detected pieces.
+  "Camera": raw feed with the board outline (yellow = found, green = locked).
+  "Board":  top-down board with the grid and detected pieces
+            (blue = H human, pink = R robot).
 
 The board state is printed whenever it changes while the scene is STABLE
 (readings taken while a hand is moving over the board are unreliable).
 
-Keys: q quit, c force recalibration, s save snapshot to snapshots/.
+Keys: q quit, c find the board again, b click the 4 corners yourself,
+s save a snapshot to snapshots/.
 """
 
 import os
@@ -17,28 +19,14 @@ import sys
 import time
 
 import cv2
-import numpy as np
 
 from reacher.tictactoe import config
 from reacher.tictactoe.calibration import BoardCalibrator
 from reacher.tictactoe.camera import Camera
-from reacher.tictactoe.vision import StabilityChecker, draw_debug, get_board_state
+from reacher.tictactoe.play import Display
+from reacher.tictactoe.vision import StabilityChecker, format_state, get_board_state
 
 SNAPSHOT_DIR = "snapshots"
-
-
-def format_state(state):
-    """3x3 state as a printable grid, '.' for empty."""
-    return "\n".join(" ".join(cell or "." for cell in row) for row in state)
-
-
-def draw_markers(img, detections):
-    """Outline each detected marker and label it with its corner name."""
-    for marker_id, c in detections.items():
-        cv2.polylines(img, [np.int32(c)], True, (0, 255, 0), 2)
-        label = f"{config.MARKER_CORNERS[marker_id]} ({marker_id})"
-        cv2.putText(img, label, tuple(np.int32(c[0])),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
 
 
 def main():
@@ -48,42 +36,33 @@ def main():
     last_printed = None
 
     with Camera(index) as cam:
-        print("Running. Keys: q quit, c recalibrate, s snapshot.")
+        ui = Display(cam, calib)
+        print("Running. Keys: q quit, c find board, b click corners, s snapshot.")
         while True:
-            frame = cam.read()
-            n_seen = calib.update(frame)
-            warped = calib.warp(frame)
-
-            display = frame.copy()
-            draw_markers(display, calib.detections)
-            status = f"markers {n_seen}/4"
-            status += "  calibrated" if calib.is_calibrated else "  NOT calibrated"
-
-            if warped is not None:
+            frame = ui.read()
+            warped = state = None
+            if not calib.locked:
+                if ui.clicking is None:
+                    calib.update(frame)
+                status = "board found, hold still" if calib.candidate is not None else "looking for board"
+            else:
+                warped = calib.warp(frame)
                 stability.update(warped)
                 stable = stability.is_stable()
                 state = get_board_state(warped)
                 if stable and state != last_printed:
                     print(f"\nBoard state:\n{format_state(state)}")
                     last_printed = state
+                status = "locked  " + ("STABLE" if stable else "MOVING")
 
-                board_view = draw_debug(warped, state)
-                label, color = ("STABLE", (0, 200, 0)) if stable else ("MOVING", (0, 0, 255))
-                cv2.putText(board_view, label, (10, config.WARP_SIZE - 15),
-                            cv2.FONT_HERSHEY_SIMPLEX, 1.0, color, 2)
-                cv2.imshow("Board", board_view)
-
-            cv2.putText(display, status, (10, 30),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 255), 2)
-            cv2.imshow("Camera", cv2.resize(display, None, fx=0.75, fy=0.75))
-
-            key = cv2.waitKey(1) & 0xFF
+            key = ui.show(status, warped, state)
             if key == ord("q"):
                 break
             elif key == ord("c"):
                 calib.reset()
                 last_printed = None
-                print("Calibration cleared; waiting for all 4 markers.")
+            elif key == ord("b"):
+                ui.start_clicking()
             elif key == ord("s"):
                 os.makedirs(SNAPSHOT_DIR, exist_ok=True)
                 stamp = time.strftime("%Y%m%d_%H%M%S")
