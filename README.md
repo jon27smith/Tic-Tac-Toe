@@ -1,6 +1,20 @@
 # Tic-Tac-Toe
 Robtoics Final Project: Uses computer vision and inverse kinematics to play tic tac toe with a robot leg. 
 
+## Requirements
+* Python 3.10 (conda env `rbt350_ho3`, see setup below), then `pip install -e .`
+* OpenCV: `opencv-contrib-python==4.10.0.84` (installed by `setup.py`). It works with numpy 1.24 and 2.x.
+  * Install **only** the contrib package. If `opencv-python` is also installed, the two overwrite each other's `cv2` and `cv2.aruco` breaks. Fix: `pip uninstall -y opencv-python opencv-contrib-python` then `pip install opencv-contrib-python==4.10.0.84`.
+* A webcam (the laptop camera is the robot's only sensor).
+
+## Stage 1: Vision
+Code lives in `reacher/tictactoe/` (`config.py`, `camera.py`, `calibration.py`, `vision.py`). Settings such as camera index, HSV ranges and thresholds are in `config.py`. Run every tool from the repo root, in this order:
+
+1. **Print the markers:** `python -m reacher.tictactoe.tools.make_markers` saves `aruco_markers.png`. Print it at 100% scale, cut out the 4 markers (keep the white border), and put one at each board corner: ID 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left (from the camera's view). Each marker's inner corner should touch that corner of the grid.
+2. **Check the camera:** `python -m reacher.tictactoe.tools.test_camera [camera_index]` shows the live feed with resolution and FPS.
+3. **Tune piece colors:** `python -m reacher.tictactoe.tools.tune_hsv [camera_index]`. Move the sliders until only the piece shows in the mask, press `p`, and paste the printed range into `RED_HSV_RANGES` / `BLUE_HSV_RANGES` in `config.py`. Red needs two ranges (near hue 0 and near 179).
+4. **Run the pipeline:** `python -m reacher.tictactoe.tools.vision_demo [camera_index]` shows the camera with detected markers, the top-down board with detected pieces (red = `H` human, blue = `R` robot), and STABLE/MOVING. It prints the board state when it changes. Keys: `q` quit, `c` recalibrate, `s` save a snapshot to `snapshots/`.
+
 ---
 
 # RBT350-Fall25-H03

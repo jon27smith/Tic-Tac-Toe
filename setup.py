@@ -38,6 +38,8 @@ setup(
         "pypot==5.0.2",
         "numpy",  # was ==1.24.4; conda pybullet ships with numpy 2.x
         "absl-py==2.1.0",
+        # contrib build includes cv2.aruco; do NOT also install opencv-python
+        "opencv-contrib-python==4.10.0.84",
     ],
     classifiers=[
         "Development Status :: 4 - Beta",
